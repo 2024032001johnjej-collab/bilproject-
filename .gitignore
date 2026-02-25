@@ -1,0 +1,5 @@
+input/*.tif
+ezyZip.zip
+push_error.log
+__pycache__/
+*.pyc
