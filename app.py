@@ -612,23 +612,29 @@ def show_projection_change_map(year: int, base_year: int = 2025) -> None:
         st.plotly_chart(fig, width="stretch")
         return
 
-    base_urban = base_ndbi > URBAN_THRESHOLD
-    new_growth = (~base_urban) & predicted_urban
+    valid_mask = np.isfinite(base_ndbi)
+    base_urban = (base_ndbi > URBAN_THRESHOLD) & valid_mask
+    predicted_urban_valid = predicted_urban & valid_mask
+    new_growth = (~base_urban) & predicted_urban_valid
 
+    # Class IDs: 0=no-data, 1=non-urban, 2=existing urban, 3=new urban
     classes = np.zeros_like(predicted_urban, dtype=np.uint8)
-    classes[base_urban] = 1
-    classes[new_growth] = 2
+    classes[valid_mask] = 1
+    classes[base_urban] = 2
+    classes[new_growth] = 3
 
     scale = [
         [0.0, "#0b1220"],
-        [0.49, "#0b1220"],
-        [0.5, "#64748b"],
-        [0.79, "#64748b"],
-        [0.8, "#f59e0b"],
+        [0.24, "#0b1220"],
+        [0.25, "#1e293b"],
+        [0.49, "#1e293b"],
+        [0.5, "#94a3b8"],
+        [0.74, "#94a3b8"],
+        [0.75, "#f59e0b"],
         [1.0, "#f59e0b"],
     ]
 
-    fig = px.imshow(classes, color_continuous_scale=scale, zmin=0, zmax=2)
+    fig = px.imshow(classes, color_continuous_scale=scale, zmin=0, zmax=3)
     fig.update_layout(
         title=f"Urban Growth {year} (orange = new)",
         margin=dict(l=0, r=0, t=40, b=0),
@@ -642,8 +648,20 @@ def show_projection_change_map(year: int, base_year: int = 2025) -> None:
     fig.update_xaxes(visible=False)
     fig.update_yaxes(visible=False)
 
-    new_growth_pct = float(new_growth.sum() / np.isfinite(base_ndbi).sum() * 100.0)
+    valid_area = valid_mask.sum()
+    new_growth_pct = float(new_growth.sum() / valid_area * 100.0) if valid_area else 0.0
     st.plotly_chart(fig, width="stretch")
+    st.markdown(
+        f"""
+        <div style="display:flex;flex-wrap:wrap;gap:14px 18px;margin:0.2rem 0 0.35rem 0;font-size:0.92rem;color:#cbd5e1;">
+            <span style="display:flex;align-items:center;gap:8px;"><span style="width:12px;height:12px;border-radius:2px;background:#0b1220;border:1px solid rgba(148,163,184,0.45);"></span>No-data / masked</span>
+            <span style="display:flex;align-items:center;gap:8px;"><span style="width:12px;height:12px;border-radius:2px;background:#1e293b;border:1px solid rgba(148,163,184,0.45);"></span>Non-urban (incl. water/vegetation/open land)</span>
+            <span style="display:flex;align-items:center;gap:8px;"><span style="width:12px;height:12px;border-radius:2px;background:#94a3b8;border:1px solid rgba(148,163,184,0.45);"></span>Existing urban ({base_year})</span>
+            <span style="display:flex;align-items:center;gap:8px;"><span style="width:12px;height:12px;border-radius:2px;background:#f59e0b;border:1px solid rgba(148,163,184,0.45);"></span>New urban by {year}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     st.caption(f"New urban growth compared to {base_year}: {new_growth_pct:.2f}% of valid area")
 
 
